@@ -50,16 +50,17 @@ type GraphFact struct {
 // accepted hash for (node, collector), the agent may send a hash-only batch
 // (HashOnly=true, empty slices) to refresh TTLs without re-uploading payloads.
 type FactBatch struct {
-	NodeID     string        `json:"node_id"`
-	Collector  string        `json:"collector"`
-	Schema     string        `json:"schema"`
-	Hash       string        `json:"hash"`
-	HashOnly   bool          `json:"hash_only,omitempty"`
-	ObservedAt time.Time     `json:"observed_at,omitzero"`
-	TTLSec     int           `json:"ttl_sec,omitempty"`
-	Entities   []GraphEntity `json:"entities,omitempty"`
-	Edges      []GraphEdge   `json:"edges,omitempty"`
-	Facts      []GraphFact   `json:"facts,omitempty"`
+	NodeID        string        `json:"node_id"`
+	Collector     string        `json:"collector"`
+	Schema        string        `json:"schema"`
+	Hash          string        `json:"hash"`
+	HashOnly      bool          `json:"hash_only,omitempty"`
+	CorrelationID string        `json:"correlation_id,omitempty"`
+	ObservedAt    time.Time     `json:"observed_at,omitzero"`
+	TTLSec        int           `json:"ttl_sec,omitempty"`
+	Entities      []GraphEntity `json:"entities,omitempty"`
+	Edges         []GraphEdge   `json:"edges,omitempty"`
+	Facts         []GraphFact   `json:"facts,omitempty"`
 }
 
 // FactBatchAck is returned by POST /api/agent/facts. StoredHash echoes the

@@ -4,15 +4,25 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
+	"time"
 )
 
 const (
 	TypeSystem = "system"
 	TypeWasm   = "wasm"
 	TypeWorker = "worker"
+	// v3 canonical plugin taxonomy:
+	//   - KindUIDomain: Type-1 UI-only bundle backed 100% by core domains (no subprocess binary)
+	//   - KindSandboxEngine: Type-2 isolated-UID + Landlock sandboxed subprocess engine (e.g. sub-store)
+	//   - KindConnector: Type-3 external cloud/network/IoT connector driver (e.g. tailscale, aws, cf)
+	KindUIDomain      = "ui-domain"
+	KindSandboxEngine = "sandbox-engine"
+	KindConnector     = "connector"
 
 	ManifestSchemaV2           = "lattice.plugin.manifest.v2"
+	ManifestSchemaV3           = "lattice.plugin.manifest.v3"
 	BundleFormatTarGzip        = "tar+gzip"
+	RuntimeProtocolNone        = "none"
 	RuntimeProtocolStdioJSONV1 = "stdio-json-v1"
 	RuntimeProtocolStdioJSONV2 = "stdio-json-v2"
 	UIRuntimeModeSandbox       = "sandbox"
@@ -66,20 +76,35 @@ type Manifest struct {
 	ID               string              `json:"id"`
 	Name             string              `json:"name"`
 	Type             string              `json:"type"`
+	Kind             string              `json:"kind,omitempty"` // ui-domain | sandbox-engine | connector
 	Capabilities     []string            `json:"capabilities"`
 	Version          string              `json:"version,omitempty"`
 	Entrypoint       string              `json:"entrypoint,omitempty"`
 	Publisher        string              `json:"publisher,omitempty"`
 	DigestSHA256     string              `json:"digest_sha256,omitempty"`
 	SignatureEd25519 string              `json:"signature_ed25519,omitempty"`
+	SigningCert      *SigningCertificate `json:"signing_cert,omitempty"`
 	Bundle           *BundleSpec         `json:"bundle,omitempty"`
 	Runtime          *RuntimeSpec        `json:"runtime,omitempty"`
 	UIRuntime        *UIRuntimeSpec      `json:"ui_runtime,omitempty"`
 	Compatibility    *CompatibilitySpec  `json:"compatibility,omitempty"`
 	MinServer        string              `json:"min_server,omitempty"`
 	HostAccess       *HostAccessSpec     `json:"host_access,omitempty"`
+	ProvidesDrivers  []string            `json:"provides_drivers,omitempty"`
 	UI               *ManifestUI         `json:"ui,omitempty"`
 	Interfaces       []InterfaceContract `json:"interfaces,omitempty"`
+}
+
+// SigningCertificate delegates signing authority from the operator's offline
+// Ed25519 Root Key to a rotatable, time-bounded Signing Subkey.
+type SigningCertificate struct {
+	KeyID                string    `json:"key_id"`
+	Publisher            string    `json:"publisher"`
+	SubkeyPublicEd25519  string    `json:"subkey_public_ed25519"`
+	AllowedScopes        []string  `json:"allowed_scopes"` // e.g. ["plugin:*", "console", "release"]
+	NotBefore            time.Time `json:"not_before,omitzero"`
+	ExpiresAt            time.Time `json:"expires_at,omitzero"`
+	RootSignatureEd25519 string    `json:"root_signature_ed25519"`
 }
 
 func DecodeManifest(data []byte) (Manifest, error) {
@@ -165,9 +190,17 @@ type ViewContribution struct {
 	Actions []ViewAction `json:"actions,omitempty"`
 }
 
+type SlotContribution struct {
+	Slot   string   `json:"slot"` // e.g. "node.network", "node.security", "service.dns", "overview.card"
+	Title  string   `json:"title"`
+	Route  string   `json:"route"`
+	Scopes []string `json:"scopes,omitempty"`
+}
+
 type ManifestUI struct {
 	Nav   []NavContribution  `json:"nav,omitempty"`
 	Views []ViewContribution `json:"views,omitempty"`
+	Slots []SlotContribution `json:"slots,omitempty"`
 }
 
 type InterfaceMethod struct {

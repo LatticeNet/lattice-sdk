@@ -60,22 +60,33 @@ type User struct {
 type Token struct {
 	ID              string    `json:"id"`
 	Name            string    `json:"name"`
+	Tier            string    `json:"tier,omitempty"` // "" (legacy) | "automation" | "break_glass"
 	TokenHash       string    `json:"token_hash"`
 	ActorID         string    `json:"actor_id"`
 	Scopes          []string  `json:"scopes"`
 	ServerAllowlist []string  `json:"server_allowlist"`
+	ExpiresAt       time.Time `json:"expires_at,omitzero"`
+	LastUsedAt      time.Time `json:"last_used_at,omitzero"`
 	RevokedAt       time.Time `json:"revoked_at,omitzero"`
 	CreatedAt       time.Time `json:"created_at"`
 }
 
 type Node struct {
-	ID                  string   `json:"id"`
-	LatticeIdentityUUID string   `json:"lattice_identity_uuid,omitempty"`
-	Name                string   `json:"name"`
-	Comment             string   `json:"comment,omitempty"`
-	TokenHash           string   `json:"token_hash"`
-	Tags                []string `json:"tags"`
-	Role                string   `json:"role"`
+	ID                  string            `json:"id"`
+	LatticeIdentityUUID string            `json:"lattice_identity_uuid,omitempty"`
+	Name                string            `json:"name"`
+	DisplayName         string            `json:"display_name,omitempty"`
+	Slug                string            `json:"slug,omitempty"`
+	Labels              map[string]string `json:"labels,omitempty"`
+	PillarRoles         []string          `json:"pillar_roles,omitempty"`
+	Lifecycle           string            `json:"lifecycle,omitempty"`            // enrolling | active | cordoned | draining | decommissioned
+	ConnectivityProfile string            `json:"connectivity_profile,omitempty"` // always_on | intermittent | sleep_wake
+	Reachability        *NodeReachability `json:"reachability,omitempty"`
+	SealPublicKey       string            `json:"seal_public_key,omitempty"` // X25519 recipient public key for zero-plaintext SecretEnvelope
+	Comment             string            `json:"comment,omitempty"`
+	TokenHash           string            `json:"token_hash"`
+	Tags                []string          `json:"tags"`
+	Role                string            `json:"role"`
 	// Inventory is operator-registered provenance/quality metadata (dashboard
 	// fleet inventory). Operator-owned; agents never report or overwrite it.
 	Inventory          *NodeInventory `json:"inventory,omitempty"`
@@ -229,6 +240,13 @@ type AgentConfig struct {
 	// downloads to keep (design 31, S4; see agent_prefetch.go). A server
 	// that serves prefetch always sends it; nil means an older server.
 	AgentUpdate *AgentUpdateConfig `json:"agent_update,omitempty"`
+	// CanonicalNodeID is set when the control plane rekeys a legacy/malformed
+	// node ID to a canonical node_<base32> ID; agents persist it and switch
+	// subsequent calls to it seamlessly.
+	CanonicalNodeID string `json:"canonical_node_id,omitempty"`
+	// FallbackServers lists ordered backup control-plane base URLs (e.g. on a
+	// second registrar domain) the agent dials if the primary server fails.
+	FallbackServers []string `json:"fallback_servers,omitempty"`
 }
 
 const (
@@ -483,6 +501,8 @@ type HostFacts struct {
 	MemoryTotal     uint64    `json:"memory_total,omitempty"`
 	SwapTotal       uint64    `json:"swap_total,omitempty"`
 	Virtualization  string    `json:"virtualization,omitempty"`
+	InitSystem      string    `json:"init_system,omitempty"` // systemd | procd | openrc | launchd | none
+	FlashStorage    bool      `json:"flash_storage,omitempty"`
 	BootTime        time.Time `json:"boot_time,omitzero"`
 	ReportedAt      time.Time `json:"reported_at,omitzero"`
 }
@@ -522,6 +542,13 @@ type MachineProfile struct {
 	RemindDaysBefore []int  `json:"remind_days_before,omitempty"`
 	RemindersEnabled bool   `json:"reminders_enabled"`
 	LastRemindedKey  string `json:"last_reminded_key,omitempty"`
+
+	// TrafficLimitBytes and TrafficResetDay track monthly bandwidth quotas so
+	// the substrate console can forecast quota exhaustion before cutoff.
+	TrafficLimitBytes int64     `json:"traffic_limit_bytes,omitempty"`
+	TrafficResetDay   int       `json:"traffic_reset_day,omitempty"` // 1-31
+	LastVerifiedPaid  time.Time `json:"last_verified_paid,omitzero"`
+	LastReceiptID     string    `json:"last_receipt_id,omitempty"`
 
 	CreatedAt time.Time `json:"created_at"`
 	UpdatedAt time.Time `json:"updated_at"`
@@ -811,10 +838,11 @@ type Group struct {
 // criterion (tags-any, roles, country, continent). A selector with no populated
 // criterion matches no node.
 type GroupSelector struct {
-	MatchTagsAny   []string `json:"match_tags_any,omitempty"`
-	MatchRoles     []string `json:"match_roles,omitempty"`
-	MatchCountry   []string `json:"match_country,omitempty"`   // ISO-3166 alpha-2 codes
-	MatchContinent []string `json:"match_continent,omitempty"` // AS/EU/NA/SA/AF/OC/AN
+	MatchTagsAny   []string          `json:"match_tags_any,omitempty"`
+	MatchRoles     []string          `json:"match_roles,omitempty"`
+	MatchLabels    map[string]string `json:"match_labels,omitempty"`
+	MatchCountry   []string          `json:"match_country,omitempty"`   // ISO-3166 alpha-2 codes
+	MatchContinent []string          `json:"match_continent,omitempty"` // AS/EU/NA/SA/AF/OC/AN
 }
 
 // GroupNetPolicy is the outbound policy authoring layer over the unchanged
@@ -1470,6 +1498,9 @@ type Task struct {
 	// task itself: a rerun must re-answer "may this still touch that node"
 	// with the same capability the original was gated by, not with none.
 	Capability    string               `json:"capability,omitempty"`
+	CorrelationID string               `json:"correlation_id,omitempty"`
+	Privilege     string               `json:"privilege,omitempty"` // "" | "non_root" | "root"
+	SecretRefs    []SecretMountRef     `json:"secret_refs,omitempty"`
 	ActorID       string               `json:"actor_id"`
 	TokenID       string               `json:"token_id"`
 	Targets       []string             `json:"targets"`
@@ -1495,15 +1526,16 @@ type TaskLease struct {
 }
 
 type TaskResult struct {
-	TaskID     string    `json:"task_id"`
-	LeaseID    string    `json:"lease_id,omitempty"`
-	NodeID     string    `json:"node_id"`
-	ExitCode   int       `json:"exit_code"`
-	Stdout     string    `json:"stdout"`
-	Stderr     string    `json:"stderr"`
-	Error      string    `json:"error"`
-	StartedAt  time.Time `json:"started_at"`
-	FinishedAt time.Time `json:"finished_at"`
+	TaskID        string    `json:"task_id"`
+	LeaseID       string    `json:"lease_id,omitempty"`
+	CorrelationID string    `json:"correlation_id,omitempty"`
+	NodeID        string    `json:"node_id"`
+	ExitCode      int       `json:"exit_code"`
+	Stdout        string    `json:"stdout"`
+	Stderr        string    `json:"stderr"`
+	Error         string    `json:"error"`
+	StartedAt     time.Time `json:"started_at"`
+	FinishedAt    time.Time `json:"finished_at"`
 }
 
 type TerminalSession struct {
@@ -1731,7 +1763,9 @@ type Approval struct {
 	RequestSHA256 string `json:"request_sha256,omitempty"`
 	// Targets is the full node set the operation would touch. NodeID stays as the first
 	// target so the existing per-node approval machinery keeps working unchanged.
-	Targets []string `json:"targets,omitempty"`
+	Targets       []string `json:"targets,omitempty"`
+	CorrelationID string   `json:"correlation_id,omitempty"`
+	ChangeSetID   string   `json:"change_set_id,omitempty"`
 }
 
 const (
@@ -1828,6 +1862,9 @@ const (
 	// dials Target (host:port), reads the leaf certificate and fails when the
 	// handshake fails or the certificate expires within ThresholdDays.
 	MonitorTypeTLS = "tls"
+	// MonitorTypeHeartbeat is a push-style dead-man check: backup jobs and cron
+	// units POST a heartbeat within IntervalSec; silence triggers MonitorAlertDown.
+	MonitorTypeHeartbeat = "heartbeat"
 )
 
 // Monitor is a periodic reachability/latency probe executed by assigned agents.
@@ -2082,14 +2119,15 @@ type LogSource struct {
 // monotonic per-source ingest sequence (the query cursor); Offset is the agent's
 // byte offset after this line in the (rotation-scoped) source file.
 type LogLine struct {
-	SourceID  string    `json:"source_id"`
-	NodeID    string    `json:"node_id"`
-	Path      string    `json:"path"`
-	Seq       uint64    `json:"seq"`
-	Offset    uint64    `json:"offset"`
-	At        time.Time `json:"at"`
-	Line      string    `json:"line"`
-	Truncated bool      `json:"truncated,omitempty"`
+	SourceID      string    `json:"source_id"`
+	NodeID        string    `json:"node_id"`
+	Path          string    `json:"path"`
+	Seq           uint64    `json:"seq"`
+	Offset        uint64    `json:"offset"`
+	At            time.Time `json:"at"`
+	Line          string    `json:"line"`
+	CorrelationID string    `json:"correlation_id,omitempty"`
+	Truncated     bool      `json:"truncated,omitempty"`
 }
 
 // LogBatch is the agent -> server ingest envelope (one source per batch).

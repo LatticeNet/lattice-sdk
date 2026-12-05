@@ -242,31 +242,37 @@ type WitnessMaintenanceLease struct {
 // WorkloadUnit is a declarative Layer-2 service or cron unit scheduled onto
 // Layer-1 substrate nodes via PlacementSpec (without Kubernetes).
 type WorkloadUnit struct {
-	ID              string            `json:"id"` // wl_<base32>
-	Name            string            `json:"name"`
-	Slug            string            `json:"slug"`
-	Kind            string            `json:"kind"` // systemd | docker_compose | cron_job | static_site
-	Placement       PlacementSpec     `json:"placement"`
-	ArtifactURL     string            `json:"artifact_url,omitempty"`
-	Image           string            `json:"image,omitempty"`
-	DigestSHA256    string            `json:"digest_sha256"`
-	Schedule        string            `json:"schedule,omitempty"` // cron expression when Kind == cron_job
-	RunUser         string            `json:"run_user,omitempty"` // defaults to non-root service user
-	MemoryMaxMB     int               `json:"memory_max_mb,omitempty"`
-	CPUQuotaPercent int               `json:"cpu_quota_percent,omitempty"`
-	ListenPort      int               `json:"listen_port,omitempty"`
-	ListenProto     string            `json:"listen_proto,omitempty"`
-	EnvVars         map[string]string `json:"env_vars,omitempty"` // non-secret config only
-	SecretRefs      []SecretMountRef  `json:"secret_refs,omitempty"`
-	HealthCheckURL  string            `json:"health_check_url,omitempty"`
-	GraceSeconds    int               `json:"grace_seconds,omitempty"`
-	Enabled         bool              `json:"enabled"`
-	Version         int64             `json:"version"`
-	LastPlanSHA     string            `json:"last_plan_sha,omitempty"`
-	LastAppliedAt   time.Time         `json:"last_applied_at,omitzero"`
-	LastError       string            `json:"last_error,omitempty"`
-	CreatedAt       time.Time         `json:"created_at"`
-	UpdatedAt       time.Time         `json:"updated_at"`
+	ID              string                 `json:"id"` // wl_<base32>
+	Name            string                 `json:"name"`
+	Slug            string                 `json:"slug"`
+	Kind            string                 `json:"kind"`             // systemd | docker_compose | cron_job | static_site | native_worker | native_pages | custom_driver
+	Origin          string                 `json:"origin,omitempty"` // declared | adopted
+	DriverPluginID  string                 `json:"driver_plugin_id,omitempty"`
+	ServiceUnitName string                 `json:"service_unit_name,omitempty"`
+	InspectEndpoint string                 `json:"inspect_endpoint,omitempty"` // unix:///run/lattice-workload/<slug>.sock or http://127.0.0.1:<port>/__lattice/v1/inspect
+	Upstreams       []string               `json:"upstreams,omitempty"`        // db_*, kv_*, or wl_* dependencies
+	Placement       PlacementSpec          `json:"placement"`
+	ArtifactURL     string                 `json:"artifact_url,omitempty"`
+	Image           string                 `json:"image,omitempty"`
+	DigestSHA256    string                 `json:"digest_sha256,omitempty"`
+	Schedule        string                 `json:"schedule,omitempty"` // cron expression when Kind == cron_job
+	RunUser         string                 `json:"run_user,omitempty"` // defaults to non-root service user
+	MemoryMaxMB     int                    `json:"memory_max_mb,omitempty"`
+	CPUQuotaPercent int                    `json:"cpu_quota_percent,omitempty"`
+	ListenPort      int                    `json:"listen_port,omitempty"`
+	ListenProto     string                 `json:"listen_proto,omitempty"`
+	EnvVars         map[string]string      `json:"env_vars,omitempty"` // non-secret config only
+	SecretRefs      []SecretMountRef       `json:"secret_refs,omitempty"`
+	HealthCheckURL  string                 `json:"health_check_url,omitempty"`
+	GraceSeconds    int                    `json:"grace_seconds,omitempty"`
+	Enabled         bool                   `json:"enabled"`
+	Version         int64                  `json:"version"`
+	LastPlanSHA     string                 `json:"last_plan_sha,omitempty"`
+	LastAppliedAt   time.Time              `json:"last_applied_at,omitzero"`
+	LastError       string                 `json:"last_error,omitempty"`
+	LastInspect     *WorkloadInspectReport `json:"last_inspect,omitempty"`
+	CreatedAt       time.Time              `json:"created_at"`
+	UpdatedAt       time.Time              `json:"updated_at"`
 }
 
 // ManagedDatabase is a single-primary managed database instance (SQLite +

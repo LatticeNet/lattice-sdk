@@ -124,11 +124,13 @@ type Node struct {
 	TokenLastUsedAt time.Time `json:"token_last_used_at,omitzero"`
 	// LastSeen is the node's last heartbeat. A node that has never reported
 	// has none, and the field is absent rather than year 0001.
-	LastSeen   time.Time        `json:"last_seen,omitzero"`
-	Metrics    Metrics          `json:"metrics"`
-	HostFacts  HostFacts        `json:"host_facts"`
-	Geo        *NodeGeo         `json:"geo,omitempty"`
-	AgentDebug AgentDebugPolicy `json:"agent_debug"`
+	LastSeen                time.Time                  `json:"last_seen,omitzero"`
+	Metrics                 Metrics                    `json:"metrics"`
+	HostFacts               HostFacts                  `json:"host_facts"`
+	Assessment              *NodeEnvironmentAssessment `json:"assessment,omitempty"`
+	AssessmentIntervalHours int                        `json:"assessment_interval_hours,omitempty"`
+	Geo                     *NodeGeo                   `json:"geo,omitempty"`
+	AgentDebug              AgentDebugPolicy           `json:"agent_debug"`
 	// Trace is this node's sing-box trace collection policy. It sits beside
 	// AgentDebug rather than in its own map because it is node behaviour, not a
 	// separate resource: it is audited but never goes through the approval
@@ -396,16 +398,19 @@ type AgentUpdateFetchAttempt struct {
 }
 
 type Metrics struct {
-	CPUPercent  float64 `json:"cpu_percent"`
-	Load1       float64 `json:"load1"`
-	Load5       float64 `json:"load5"`
-	Load15      float64 `json:"load15"`
-	MemoryUsed  uint64  `json:"memory_used"`
-	MemoryTotal uint64  `json:"memory_total"`
-	DiskUsed    uint64  `json:"disk_used"`
-	DiskTotal   uint64  `json:"disk_total"`
-	NetRxBytes  uint64  `json:"net_rx_bytes"`
-	NetTxBytes  uint64  `json:"net_tx_bytes"`
+	CPUPercent  float64     `json:"cpu_percent"`
+	Load1       float64     `json:"load1"`
+	Load5       float64     `json:"load5"`
+	Load15      float64     `json:"load15"`
+	MemoryUsed  uint64      `json:"memory_used"`
+	MemoryTotal uint64      `json:"memory_total"`
+	SwapUsed    uint64      `json:"swap_used,omitempty"`
+	SwapTotal   uint64      `json:"swap_total,omitempty"`
+	DiskUsed    uint64      `json:"disk_used"`
+	DiskTotal   uint64      `json:"disk_total"`
+	Disks       []DiskMount `json:"disks,omitempty"`
+	NetRxBytes  uint64      `json:"net_rx_bytes"`
+	NetTxBytes  uint64      `json:"net_tx_bytes"`
 	// NetRxSpeed / NetTxSpeed are bytes-per-second rates the agent derives from
 	// the delta of the cumulative byte counters between two metrics cycles. The
 	// first cycle after agent start (no prior sample) and any counter reset both
@@ -490,21 +495,29 @@ type AgentLoopStep struct {
 // node-agent. They are advisory low-trust telemetry: useful for display,
 // inventory and map planning, but never for authorization decisions.
 type HostFacts struct {
-	Hostname        string    `json:"hostname,omitempty"`
-	OS              string    `json:"os,omitempty"`
-	Platform        string    `json:"platform,omitempty"`
-	PlatformVersion string    `json:"platform_version,omitempty"`
-	KernelVersion   string    `json:"kernel_version,omitempty"`
-	Arch            string    `json:"arch,omitempty"`
-	CPUCores        int       `json:"cpu_cores,omitempty"`
-	CPUModel        string    `json:"cpu_model,omitempty"`
-	MemoryTotal     uint64    `json:"memory_total,omitempty"`
-	SwapTotal       uint64    `json:"swap_total,omitempty"`
-	Virtualization  string    `json:"virtualization,omitempty"`
-	InitSystem      string    `json:"init_system,omitempty"` // systemd | procd | openrc | launchd | none
-	FlashStorage    bool      `json:"flash_storage,omitempty"`
-	BootTime        time.Time `json:"boot_time,omitzero"`
-	ReportedAt      time.Time `json:"reported_at,omitzero"`
+	Hostname        string            `json:"hostname,omitempty"`
+	OS              string            `json:"os,omitempty"`
+	Platform        string            `json:"platform,omitempty"`
+	PlatformVersion string            `json:"platform_version,omitempty"`
+	KernelVersion   string            `json:"kernel_version,omitempty"`
+	Arch            string            `json:"arch,omitempty"`
+	CPUCores        int               `json:"cpu_cores,omitempty"`
+	CPUModel        string            `json:"cpu_model,omitempty"`
+	MemoryTotal     uint64            `json:"memory_total,omitempty"`
+	SwapTotal       uint64            `json:"swap_total,omitempty"`
+	Virtualization  string            `json:"virtualization,omitempty"`
+	InitSystem      string            `json:"init_system,omitempty"` // systemd | procd | openrc | launchd | none
+	FlashStorage    bool              `json:"flash_storage,omitempty"`
+	CPUMHz          float64           `json:"cpu_mhz,omitempty"`
+	CPUBogoMIPS     float64           `json:"cpu_bogomips,omitempty"`
+	CPUFlags        []string          `json:"cpu_flags,omitempty"` // bounded capability subset: aes, avx2, sha_ni, neon, crc32
+	TCPCongestion   string            `json:"tcp_congestion,omitempty"`
+	DefaultQdisc    string            `json:"default_qdisc,omitempty"`
+	MPTCPDisabled   *bool             `json:"mptcp_disabled,omitempty"`
+	IPv4Forwarding  *bool             `json:"ipv4_forwarding,omitempty"`
+	Users           []HostUserSummary `json:"users,omitempty"`
+	BootTime        time.Time         `json:"boot_time,omitzero"`
+	ReportedAt      time.Time         `json:"reported_at,omitzero"`
 }
 
 const (
@@ -530,8 +543,9 @@ type MachineProfile struct {
 	Region     string `json:"region,omitempty"`
 	Notes      string `json:"notes,omitempty"`
 
-	PriceCents int64  `json:"price_cents,omitempty"`
-	Currency   string `json:"currency,omitempty"`
+	BillingMode string `json:"billing_mode,omitempty"` // "" | "recurring" | "free" | "one_time"
+	PriceCents  int64  `json:"price_cents,omitempty"`
+	Currency    string `json:"currency,omitempty"`
 
 	PurchasedAt  time.Time `json:"purchased_at,omitzero"`
 	RenewalCycle string    `json:"renewal_cycle,omitempty"`

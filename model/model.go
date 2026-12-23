@@ -170,8 +170,15 @@ type Node struct {
 	ProbeRefusals map[string]string `json:"probe_refusals,omitempty"`
 	// Beacon is what the agent last reported about its beacon responder
 	// (design 29 D12), nil for an agent that reports nothing.
-	Beacon    *BeaconFacts `json:"beacon,omitempty"`
-	CreatedAt time.Time    `json:"created_at"`
+	Beacon *BeaconFacts `json:"beacon,omitempty"`
+	// AgentLevel, AgentWithheld and AgentFrozen are the agent's last
+	// AgentLevelReport: the level the node set for itself, what that level
+	// withholds, and whether the operator froze it on the node. All three are
+	// empty for an agent older than levels, which runs as an open one.
+	AgentLevel    string    `json:"agent_level,omitempty"`
+	AgentWithheld []string  `json:"agent_withheld,omitempty"`
+	AgentFrozen   bool      `json:"agent_frozen,omitempty"`
+	CreatedAt     time.Time `json:"created_at"`
 }
 
 // AgentDebugPolicy is the operator-owned diagnostic mode for a node-agent. When

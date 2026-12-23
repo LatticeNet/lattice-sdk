@@ -103,6 +103,10 @@ message NodeView {
   repeated string agent_source_allowlist = 26;
   string lattice_identity_uuid = 27;
   NodeInventory inventory = 28;
+  // What the agent last said about its own level (model.AgentLevelReport).
+  string agent_level = 29;
+  repeated string agent_withheld = 30;
+  bool agent_frozen = 31;
 }
 
 message MachineView {

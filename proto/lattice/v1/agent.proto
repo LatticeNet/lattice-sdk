@@ -41,6 +41,11 @@ message AgentHelloRequest {
   AgentEnvelope envelope = 1;
   AgentNetworkReport network = 2;
   HostFacts host_facts = 3;
+  // The node's own level (model.AgentLevelReport). Absent from an agent older
+  // than levels, which runs as an open one.
+  string level = 4;
+  repeated string withheld = 5;
+  bool frozen = 6;
 }
 
 message ReportMetricsRequest {
@@ -49,6 +54,10 @@ message ReportMetricsRequest {
   AgentNetworkReport network = 3;
   HostFacts host_facts = 4;
   AgentHealth loop_health = 5;
+  // As in AgentHelloRequest.
+  string level = 6;
+  repeated string withheld = 7;
+  bool frozen = 8;
 }
 
 // AgentHealth is the agent's own account of its loops (model.AgentHealth).

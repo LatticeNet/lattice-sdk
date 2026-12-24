@@ -23,6 +23,12 @@ func tools() []map[string]any {
 			"annotations": map[string]bool{"readOnlyHint": true, "destructiveHint": false},
 		})
 	}
+	for _, tool := range proposalTools {
+		list = append(list, map[string]any{
+			"name": tool.name, "description": tool.description, "inputSchema": tool.schema,
+			"annotations": map[string]bool{"readOnlyHint": false, "destructiveHint": false, "openWorldHint": false},
+		})
+	}
 	return list
 }
 
@@ -54,7 +60,12 @@ func call(ctx context.Context, c *apiclient.Client, params json.RawMessage) map[
 		err = dec.Decode(&data)
 		return toolResult(data, err)
 	}
-	return toolResult(nil, fmt.Errorf("unknown tool: only read-only fleet tools are available"))
+	for _, tool := range proposalTools {
+		if tool.name == p.Name {
+			return tool.call(ctx, c, p.Arguments)
+		}
+	}
+	return toolResult(nil, fmt.Errorf("unknown tool: only fleet reads and service proposals are available"))
 }
 
 func arguments(cmd fleetread.Command, args map[string]any) (url.Values, error) {

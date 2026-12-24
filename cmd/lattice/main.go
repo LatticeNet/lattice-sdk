@@ -1,4 +1,4 @@
-// Command lattice reads the fleet API or serves the same reads over stdio.
+// Command lattice reads fleet data and proposes service plans via CLI or stdio MCP.
 package main
 
 import (
@@ -27,7 +27,7 @@ func run(ctx context.Context, args []string, in io.Reader, out, diag io.Writer) 
 	global.StringVar(&cfg.TokenFile, "token-file", "", "Bearer token file (LATTICE_TOKEN_FILE, otherwise LATTICE_TOKEN)")
 	global.BoolVar(&cfg.AllowInsecureHTTP, "allow-insecure-http", false, "Allow HTTP outside loopback")
 	global.Usage = func() {
-		fmt.Fprintln(diag, "Usage: lattice [flags] services|service <id>|names|nodes|placement|incidents|mcp [options]")
+		fmt.Fprintln(diag, "Usage: lattice [flags] services|service <id>|names|nodes|placement|incidents|propose|mcp [options]")
 		global.PrintDefaults()
 	}
 	if err := global.Parse(args); err != nil {
@@ -38,6 +38,9 @@ func run(ctx context.Context, args []string, in io.Reader, out, diag io.Writer) 
 		return 2
 	}
 	name, rest := global.Arg(0), global.Args()[1:]
+	if name == "propose" {
+		return runProposal(ctx, cfg, rest, out, diag)
+	}
 	var cmd fleetread.Command
 	for _, candidate := range fleetread.Commands {
 		if name == candidate.Name {
@@ -46,7 +49,7 @@ func run(ctx context.Context, args []string, in io.Reader, out, diag io.Writer) 
 		}
 	}
 	if cmd.Name == "" && name != "mcp" {
-		fmt.Fprintln(diag, "lattice is read-only: writes and unknown commands are refused")
+		fmt.Fprintln(diag, "only read-only commands and service proposals are available; use lattice propose for review")
 		return 2
 	}
 	q := url.Values{}

@@ -57,6 +57,7 @@ type FactBatch struct {
 	HashOnly      bool          `json:"hash_only,omitempty"`
 	CorrelationID string        `json:"correlation_id,omitempty"`
 	ObservedAt    time.Time     `json:"observed_at,omitzero"`
+	SentAt        time.Time     `json:"sent_at,omitzero"` // ObservedAt plus the monotonic time spent queued.
 	TTLSec        int           `json:"ttl_sec,omitempty"`
 	Entities      []GraphEntity `json:"entities,omitempty"`
 	Edges         []GraphEdge   `json:"edges,omitempty"`

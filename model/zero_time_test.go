@@ -24,6 +24,7 @@ var zeroTimeOmitted = []struct {
 	keys  []string
 }{
 	{"Token", Token{}, []string{"revoked_at"}},
+	{"FactBatch", FactBatch{}, []string{"observed_at", "sent_at"}},
 	{"Node", Node{}, []string{
 		"token_last_used_at", "last_seen", "online_since", "disabled_at",
 		"metrics.collected_at", "host_facts.boot_time", "host_facts.reported_at",
@@ -152,6 +153,7 @@ var alwaysSetTimes = map[string]string{
 	"AuditEvent.At":                  "server, when recorded",
 	"ConnRecord.StartedAt":           "agent, connection open",
 	"GuardNodeReality.CollectedAt":   "agent, every report",
+	"UsageReport.CollectedAt":        "agent, every report",
 	"GuardSSHDFacts.ObservedAt":      "agent, behind a nil-able pointer",
 	"LatencyBucket.At":               "computed bucket",
 	"LatencyRollups.GeneratedAt":     "computed per response",

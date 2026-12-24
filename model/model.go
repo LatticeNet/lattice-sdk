@@ -1763,6 +1763,8 @@ type Approval struct {
 	Stale      bool      `json:"stale,omitempty"`
 	StaleCode  string    `json:"stale_code,omitempty"`
 	ActorID    string    `json:"actor_id"`
+	TokenID    string    `json:"token_id,omitempty"`
+	TokenName  string    `json:"token_name,omitempty"`
 	ApprovedBy string    `json:"approved_by,omitempty"`
 	CreatedAt  time.Time `json:"created_at"`
 	UpdatedAt  time.Time `json:"updated_at"`

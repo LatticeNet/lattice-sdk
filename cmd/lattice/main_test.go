@@ -8,6 +8,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -102,16 +103,61 @@ func TestReadCommands(t *testing.T) {
 	}
 }
 
+func TestProposeCommands(t *testing.T) {
+	for _, tc := range []struct{ args, payload string }{
+		{"trial -node edge-01 -unit demo.service -mode dropin -exec-start /opt/demo -memory-max-mb 128 -cpu-quota-pct 30 -trial-sec 90 -check-kind http -check-port 8080 -check-path /ready -reason review", `{"node_id":"edge-01","unit":"demo.service","mode":"dropin","exec_start":"/opt/demo","memory_max_mb":128,"cpu_quota_pct":30,"trial_sec":90,"local_check":{"kind":"http","port":8080,"path":"/ready"},"reason":"review"}`},
+		{"trial -node edge-01 -unit demo.service", `{"node_id":"edge-01","unit":"demo.service","mode":"unit","trial_sec":180}`},
+		{"promote -id svc -trial t1 -name demo -note ready -reason review", `{"id":"svc","trial_id":"t1","name":"demo","note":"ready","reason":"review"}`},
+		{"revert -id svc -trial t1 -reason review", `{"id":"svc","trial_id":"t1","reason":"review"}`},
+		{"publish -service svc -hostname demo.example.org -front nginx -access cloudflare_access -dns-mode manual_diff -health-path /ready -reason review", `{"service_id":"svc","hostname":"demo.example.org","front":"nginx","access_mode":"cloudflare_access","dns_mode":"manual_diff","health_path":"/ready","reason":"review"}`},
+	} {
+		t.Run(tc.args, func(t *testing.T) {
+			args := strings.Fields("propose " + tc.args)
+			var calls atomic.Int32
+			setup(t, func(w http.ResponseWriter, r *http.Request) {
+				calls.Add(1)
+				if r.Method != "POST" || r.URL.RequestURI() != "/api/services/"+args[1] {
+					t.Errorf("wrong endpoint: %s %s", r.Method, r.URL)
+				}
+				var got, want map[string]any
+				if json.NewDecoder(r.Body).Decode(&got) != nil || json.Unmarshal([]byte(tc.payload), &want) != nil || !reflect.DeepEqual(got, want) {
+					t.Errorf("payload: %v, want %s", got, tc.payload)
+				}
+				fmt.Fprint(w, `{"approval_id":"a1","status":"pending","trial_id":"t1","plan_sha256":"di\u001b\u202egest"}`)
+			})
+			code, out, diag := cli(t, "", args...)
+			if code != 0 || diag != "" || out != "approval_id: a1\ntrial_id: t1\nstatus: pending\nplan_sha256: digest\nreview_path: /operations/approvals?open=a1\n" {
+				t.Fatalf("%d %q %q", code, out, diag)
+			}
+			code, out, diag = cli(t, "", append(args, "-json")...)
+			var receipt map[string]string
+			if code != 0 || diag != "" || json.Unmarshal([]byte(out), &receipt) != nil || receipt["approval_id"] != "a1" || receipt["status"] != "pending" || receipt["plan_sha256"] != "digest" || receipt["review_path"] != "/operations/approvals?open=a1" || calls.Load() != 2 {
+				t.Fatalf("%d %q %q calls=%d", code, out, diag, calls.Load())
+			}
+		})
+	}
+}
+
+func TestProposeDenial(t *testing.T) {
+	setup(t, func(w http.ResponseWriter, r *http.Request) {
+		http.Error(w, "other.example.org", http.StatusNotFound)
+	})
+	code, out, diag := cli(t, "", "propose", "revert", "-id", "other", "-trial", "t1", "-json")
+	if code != 1 || out != "" || !strings.Contains(diag, "404") || strings.Contains(diag, "other.example.org") {
+		t.Fatalf("%d %q %q", code, out, diag)
+	}
+}
+
 func TestRefuseWritesAndTokenFlag(t *testing.T) {
 	var calls atomic.Int32
 	setup(t, func(http.ResponseWriter, *http.Request) { calls.Add(1) })
-	for _, verb := range strings.Fields("declare retire undeclare baseline deploy approve apply exec") {
+	for _, verb := range strings.Fields("declare retire undeclare baseline deploy approve decide reject apply exec delete run publish promote revert trial") {
 		code, out, diag := cli(t, "", verb, "edge-01")
 		if code != 2 || out != "" || !strings.Contains(diag, "read-only") {
 			t.Errorf("%s: %d %q %q", verb, code, out, diag)
 		}
 	}
-	for _, args := range []string{"-token fixture nodes", "service", "service -json", "nodes --method POST", "mcp exec", "services --node"} {
+	for _, args := range []string{"-token fixture nodes", "service", "service -json", "nodes --method POST", "mcp exec", "services --node", "propose", "propose approve", "propose trial -unit demo.service", "propose trial -node edge-01 -unit demo.service -check-kind http", "propose promote -id svc", "propose revert -id svc -trial t1 -apply", "propose publish -service svc -hostname demo.example.org -front nginx -access passkey_session"} {
 		code, out, diag := cli(t, "", strings.Fields(args)...)
 		if code != 2 || out != "" || strings.Contains(diag, "fixture") {
 			t.Errorf("%s: %d %q %q", args, code, out, diag)

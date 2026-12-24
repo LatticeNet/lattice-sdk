@@ -13,6 +13,8 @@ import (
 	"sync/atomic"
 	"testing"
 	"time"
+
+	"github.com/LatticeNet/lattice-sdk/model"
 )
 
 func environment(t *testing.T) {
@@ -156,6 +158,95 @@ func TestRefuseWritesRedirectsAndBadResponses(t *testing.T) {
 	}
 	if calls.Load() != 3 {
 		t.Fatalf("requests = %d", calls.Load())
+	}
+}
+
+func TestProposalEndpoints(t *testing.T) {
+	environment(t)
+	requests := make(chan string, 4)
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodPost || r.Header.Get("Content-Type") != "application/json" || r.Header.Get("Authorization") != "Bearer fixture" {
+			t.Error("wrong proposal method or headers")
+		}
+		var payload map[string]any
+		if err := json.NewDecoder(r.Body).Decode(&payload); err != nil || payload["reason"] != "review" {
+			t.Errorf("payload: %v, %v", payload, err)
+		}
+		requests <- r.URL.RequestURI()
+		w.WriteHeader(http.StatusCreated)
+		fmt.Fprint(w, `{"approval_id":"a1","trial_id":"t1","plan_sha256":"digest","summary":"plan","approval":{"id":"a1","status":"pending","token_id":"key-1","token_name":"automation"}}`)
+	}))
+	defer srv.Close()
+	c, err := New(Config{Server: srv.URL + "/root/"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	check := func(action string) func(model.ServiceProposalResult, error) {
+		return func(result model.ServiceProposalResult, err error) {
+			t.Helper()
+			if err != nil || result.ApprovalID != "a1" || result.TrialID != "t1" || result.Status != "pending" || result.PlanSHA256 != "digest" || result.Summary != "plan" || result.Approval == nil || result.Approval.TokenID != "key-1" || result.Approval.TokenName != "automation" {
+				t.Fatalf("%s: %+v, %v", action, result, err)
+			}
+			if got := <-requests; got != "/root/api/services/"+action {
+				t.Errorf("%s sent to %s", action, got)
+			}
+		}
+	}
+	ctx := t.Context()
+	check("trial")(c.ProposeServiceTrial(ctx, model.ServiceTrialProposalRequest{Reason: "review"}))
+	check("promote")(c.ProposeServicePromote(ctx, model.ServicePromoteProposalRequest{Reason: "review"}))
+	check("revert")(c.ProposeServiceRevert(ctx, model.ServiceRevertProposalRequest{Reason: "review"}))
+	check("publish")(c.ProposeServicePublish(ctx, model.ServicePublishProposalRequest{Reason: "review"}))
+}
+
+func TestProposalAllowlistBeforeDial(t *testing.T) {
+	environment(t)
+	var calls atomic.Int32
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { calls.Add(1) }))
+	defer srv.Close()
+	c, err := New(Config{Server: srv.URL})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, path := range []string{"/api/network/approvals/approve", "/api/network/approvals/decide", "/api/tasks", "/api/services/declare", "/api/services/trial/", "/api/services/trial?apply=true", "/api/services/../services/trial", "/api/services/%74rial", "/api/services/TRIAL", "//api/services/trial"} {
+		if _, err := c.postProposal(t.Context(), path, struct{}{}); err == nil {
+			t.Errorf("accepted %s", path)
+		}
+		req, err := http.NewRequestWithContext(t.Context(), http.MethodPost, srv.URL+path, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := c.do(req); err == nil || req.Header.Get("Authorization") != "" {
+			t.Errorf("transport accepted %s", path)
+		}
+	}
+	if calls.Load() != 0 {
+		t.Errorf("sent %d forbidden requests", calls.Load())
+	}
+}
+
+func TestProposalRequiresPendingApproval(t *testing.T) {
+	environment(t)
+	for _, body := range []string{
+		`{"status":"pending"}`, `{"approval_id":" ","status":"pending"}`, `{"approval_id":"a1"}`,
+		`{"approval_id":"a1","status":"approved"}`, `{"approval_id":"a1","approval":{"status":"rejected"}}`,
+		`{"approval_id":"a1","status":"pending","approval":{"status":"applied"}}`,
+		`{"approval_id":"a1","status":"queued","approval":{"status":"pending"}}`,
+		`{"approval_id":"a1","status":"approved","status":"pending"}`,
+		`{"approval_id":"a1","status":"approved","Status":"pending"}`,
+		`{"approval_id":"a1","status":"","approval":{"status":"pending"}}`,
+		`{"approval_id":"a1","status":"pending","approval":{"status":null}}`,
+	} {
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { fmt.Fprint(w, body) }))
+		c, err := New(Config{Server: srv.URL})
+		if err != nil {
+			t.Fatal(err)
+		}
+		result, err := c.ProposeServiceRevert(t.Context(), model.ServiceRevertProposalRequest{})
+		srv.Close()
+		if err == nil || result.ApprovalID != "" {
+			t.Errorf("accepted %s", body)
+		}
 	}
 }
 

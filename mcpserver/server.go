@@ -1,4 +1,4 @@
-// Package mcpserver serves the six fleet reads over newline-delimited JSON-RPC.
+// Package mcpserver serves fleet reads and service proposals over newline-delimited JSON-RPC.
 package mcpserver
 
 import (

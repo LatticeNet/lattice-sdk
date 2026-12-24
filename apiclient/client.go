@@ -86,6 +86,8 @@ func (c *Client) getJSON(ctx context.Context, path string, query url.Values) (js
 }
 
 const (
+	maxProposalBytes = 256 << 10
+
 	trialPath   = "/api/services/trial"
 	promotePath = "/api/services/promote"
 	revertPath  = "/api/services/revert"
@@ -110,6 +112,9 @@ func (c *Client) postProposal(ctx context.Context, path string, payload any) (mo
 	if err != nil {
 		return result, fmt.Errorf("encode proposal: %w", err)
 	}
+	if len(body) > maxProposalBytes {
+		return result, fmt.Errorf("proposal request exceeds %d KiB", maxProposalBytes>>10)
+	}
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, c.base.JoinPath(path).String(), bytes.NewReader(body))
 	if err != nil {
 		return result, err
@@ -125,8 +130,24 @@ func (c *Client) postProposal(ctx context.Context, path string, payload any) (mo
 	if result.Status == "" && result.Approval != nil {
 		result.Status = result.Approval.Status
 	}
-	if result.Status != "pending" || strings.TrimSpace(result.ApprovalID) == "" {
-		return model.ServiceProposalResult{}, errors.New("expected a pending service proposal with an approval_id")
+	cleanApprovalID := SanitizeText(result.ApprovalID)
+	if result.Status != "pending" || strings.TrimSpace(cleanApprovalID) == "" || cleanApprovalID != result.ApprovalID {
+		return model.ServiceProposalResult{}, errors.New("expected a pending service proposal with a valid approval_id")
+	}
+	result.ApprovalID = cleanApprovalID
+	result.TrialID = SanitizeText(result.TrialID)
+	result.PlanSHA256 = SanitizeText(result.PlanSHA256)
+	result.Summary = SanitizeText(result.Summary)
+	if a := result.Approval; a != nil {
+		a.ID = SanitizeText(a.ID)
+		a.NodeID = SanitizeText(a.NodeID)
+		a.Plugin = SanitizeText(a.Plugin)
+		a.Action = SanitizeText(a.Action)
+		a.Plan = SanitizeText(a.Plan)
+		a.Reason = SanitizeText(a.Reason)
+		a.ActorID = SanitizeText(a.ActorID)
+		a.TokenID = SanitizeText(a.TokenID)
+		a.TokenName = SanitizeText(a.TokenName)
 	}
 	return result, nil
 }

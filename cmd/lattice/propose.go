@@ -51,6 +51,7 @@ func runProposal(ctx context.Context, cfg apiclient.Config, args []string, out, 
 		fs.StringVar(&publish.Hostname, "hostname", "", "Fully qualified domain name (required)")
 		fs.StringVar(&publish.Front, "front", "", "nginx, caddy or cloudflared (required)")
 		fs.StringVar(&publish.AccessMode, "access", "public", "public, cloudflare_access or bearer_header")
+		fs.StringVar(&publish.BearerSecretRef, "bearer-secret-ref", "", "Secret reference for bearer_header access")
 		fs.StringVar(&publish.DNSMode, "dns-mode", "auto", "auto or manual_diff")
 		fs.StringVar(&publish.HealthPath, "health-path", "/", "HTTP health check path")
 	default:

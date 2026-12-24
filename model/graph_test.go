@@ -20,7 +20,7 @@ func TestFactBatchJSONRoundTrip(t *testing.T) {
 				ID:     "listener:node-hk/udp/37443",
 				Kind:   "listener",
 				Name:   "sing-box :37443",
-				Scope:  "metix",
+				Scope:  "team-b",
 				Labels: map[string]string{"proto": "udp", "proc": "sing-box"},
 			},
 		},

@@ -52,7 +52,7 @@ var (
 	prefixRe      = regexp.MustCompile(`^[a-z][a-z0-9]{1,7}$`)
 	canonicalIDRe = regexp.MustCompile(`^[a-z][a-z0-9]{1,7}_[a-z2-7]{16}$`)
 	// legacySafeNodeIDRe admits canonical node_<base32> IDs and clean DNS/slug
-	// grandfathered IDs (e.g. "dmit-1", "gomami-hkg"), while rejecting brackets,
+	// grandfathered IDs (e.g. "door-1", "gate-hkg"), while rejecting brackets,
 	// slashes, spaces, leading underscores, or control characters that broke
 	// graph.db, sshguard, or composite store keys.
 	legacySafeNodeIDRe = regexp.MustCompile(`^[a-zA-Z0-9][a-zA-Z0-9._-]{0,62}$`)
@@ -103,8 +103,8 @@ func ValidSlug(slug string) bool {
 }
 
 // NormalizeSlug converts an arbitrary name or legacy ID (such as
-// "[openjobs-curvtrail]-xz-can-nat") into a clean DNS-safe slug
-// ("openjobs-curvtrail-xz-can-nat").
+// "[workshop-courier]-wk-can-nat") into a clean DNS-safe slug
+// ("workshop-courier-wk-can-nat").
 func NormalizeSlug(raw string) string {
 	raw = strings.ToLower(strings.TrimSpace(raw))
 	var b strings.Builder

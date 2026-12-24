@@ -18,10 +18,10 @@ func TestNewAndIsCanonical(t *testing.T) {
 func TestValidNodeIDRejectsBracketsAndSlashes(t *testing.T) {
 	valid := []string{
 		New(PrefixNode),
-		"dmit-1",
-		"gomami-hkg",
+		"door-1",
+		"gate-hkg",
 		"aws-ec2-lattice-cp-",
-		"node_pk6zjl4rf6cpmzgz",
+		"node_sampleb2sampleb2",
 	}
 	for _, v := range valid {
 		if !ValidNodeID(v) {
@@ -31,7 +31,7 @@ func TestValidNodeIDRejectsBracketsAndSlashes(t *testing.T) {
 	invalid := []string{
 		"",
 		"_reserved",
-		"[openjobs-curvtrail]-xz-can-nat",
+		"[workshop-courier]-wk-can-nat",
 		"node/with/slash",
 		"node with space",
 		"node\nnewline",
@@ -45,9 +45,9 @@ func TestValidNodeIDRejectsBracketsAndSlashes(t *testing.T) {
 
 func TestNormalizeSlugAndValidSlug(t *testing.T) {
 	cases := map[string]string{
-		"[openjobs-curvtrail]-xz-can-nat": "openjobs-curvtrail-xz-can-nat",
-		"  [cd]-DMIT-eb-wee  ":            "cd-dmit-eb-wee",
-		"aws-ec2-lattice-cp-":             "aws-ec2-lattice-cp",
+		"[workshop-courier]-wk-can-nat": "workshop-courier-wk-can-nat",
+		"  [team-a]-DOOR-lb-two  ":      "team-a-door-lb-two",
+		"aws-ec2-lattice-cp-":           "aws-ec2-lattice-cp",
 	}
 	for in, want := range cases {
 		got := NormalizeSlug(in)
@@ -61,14 +61,14 @@ func TestNormalizeSlugAndValidSlug(t *testing.T) {
 }
 
 func TestValidateLabelsAndDisplayName(t *testing.T) {
-	if err := ValidateDisplayName("[CurvTrail] 多伦多 Bell 家宽"); err != nil {
+	if err := ValidateDisplayName("[Courier] 多伦多 Bell 家宽"); err != nil {
 		t.Fatalf("unexpected display name error: %v", err)
 	}
 	if err := ValidateDisplayName("bad\x00name"); err == nil {
 		t.Fatal("expected control character error")
 	}
 	if err := ValidateLabels(map[string]string{
-		"owner":    "cd",
+		"owner":    "team-a",
 		"tier":     "pillar-ingress",
 		"isp/type": "residential",
 	}); err != nil {

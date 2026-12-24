@@ -722,14 +722,14 @@ type DNSDeployment struct {
 	UpdatedAt        time.Time `json:"updated_at"`
 }
 
-// GeoRouting answers one apex hostname (e.g. dns.roobli.org) with the nearest
+// GeoRouting answers one apex hostname (e.g. dns.example.org) with the nearest
 // healthy participating node, served by Lattice's own DNS nodes (Design 06,
 // Path B). It carries no secrets: the NS-delegation token is reused from the
 // referenced DDNSProfile.
 type GeoRouting struct {
 	ID          string   `json:"id"`
 	Name        string   `json:"name"`
-	Hostname    string   `json:"hostname"`     // the geo apex, e.g. dns.roobli.org
+	Hostname    string   `json:"hostname"`     // the geo apex, e.g. dns.example.org
 	NodeIDs     []string `json:"node_ids"`     // participating targets (need NodeGeo + IP)
 	DNSNodeIDs  []string `json:"dns_node_ids"` // authoritative DNS nodes (run self-host DNS)
 	TTL         int      `json:"ttl,omitempty"`

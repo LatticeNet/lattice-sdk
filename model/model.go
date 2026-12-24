@@ -405,19 +405,20 @@ type AgentUpdateFetchAttempt struct {
 }
 
 type Metrics struct {
-	CPUPercent  float64     `json:"cpu_percent"`
-	Load1       float64     `json:"load1"`
-	Load5       float64     `json:"load5"`
-	Load15      float64     `json:"load15"`
-	MemoryUsed  uint64      `json:"memory_used"`
-	MemoryTotal uint64      `json:"memory_total"`
-	SwapUsed    uint64      `json:"swap_used,omitempty"`
-	SwapTotal   uint64      `json:"swap_total,omitempty"`
-	DiskUsed    uint64      `json:"disk_used"`
-	DiskTotal   uint64      `json:"disk_total"`
-	Disks       []DiskMount `json:"disks,omitempty"`
-	NetRxBytes  uint64      `json:"net_rx_bytes"`
-	NetTxBytes  uint64      `json:"net_tx_bytes"`
+	CPUPercent     float64     `json:"cpu_percent"`
+	Load1          float64     `json:"load1"`
+	Load5          float64     `json:"load5"`
+	Load15         float64     `json:"load15"`
+	MemoryUsed     uint64      `json:"memory_used"`
+	MemoryTotal    uint64      `json:"memory_total"`
+	MemoryAnonSwap uint64      `json:"memory_anon_swap,omitempty"` // AnonPages + Shmem + swap not already cached in RAM.
+	SwapUsed       uint64      `json:"swap_used,omitempty"`
+	SwapTotal      uint64      `json:"swap_total,omitempty"`
+	DiskUsed       uint64      `json:"disk_used"`
+	DiskTotal      uint64      `json:"disk_total"`
+	Disks          []DiskMount `json:"disks,omitempty"`
+	NetRxBytes     uint64      `json:"net_rx_bytes"`
+	NetTxBytes     uint64      `json:"net_tx_bytes"`
 	// NetRxSpeed / NetTxSpeed are bytes-per-second rates the agent derives from
 	// the delta of the cumulative byte counters between two metrics cycles. The
 	// first cycle after agent start (no prior sample) and any counter reset both

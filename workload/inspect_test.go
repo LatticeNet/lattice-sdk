@@ -11,7 +11,7 @@ import (
 
 func TestInspectorWrapAndLoopbackFence(t *testing.T) {
 	ins := NewInspector(Options{
-		Slug:         "lichenfolio-worker",
+		Slug:         "site-worker",
 		BuildVersion: "0.1.0",
 		BuildCommit:  "abc1234",
 		Upstreams: map[string]UpstreamProbe{
@@ -58,7 +58,7 @@ func TestInspectorWrapAndLoopbackFence(t *testing.T) {
 	if err := json.Unmarshal(locRec.Body.Bytes(), &report); err != nil {
 		t.Fatalf("decode inspect report: %v", err)
 	}
-	if report.ProtocolVersion != ProtocolVersion || report.WorkloadSlug != "lichenfolio-worker" || report.RequestsTotal != 1 || report.Upstreams["db_main"] != "healthy" {
+	if report.ProtocolVersion != ProtocolVersion || report.WorkloadSlug != "site-worker" || report.RequestsTotal != 1 || report.Upstreams["db_main"] != "healthy" {
 		t.Fatalf("unexpected inspect report: %+v", report)
 	}
 }

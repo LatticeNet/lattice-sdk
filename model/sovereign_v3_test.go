@@ -11,8 +11,8 @@ func TestNodeEffectiveDisplayNameAndLifecycle(t *testing.T) {
 	if got := n.EffectiveDisplayName(); got != "legacy-name" {
 		t.Fatalf("expected legacy-name, got %q", got)
 	}
-	n.DisplayName = "[cd] 洛杉矶主力入口"
-	if got := n.EffectiveDisplayName(); got != "[cd] 洛杉矶主力入口" {
+	n.DisplayName = "[team-a] 洛杉矶主力入口"
+	if got := n.EffectiveDisplayName(); got != "[team-a] 洛杉矶主力入口" {
 		t.Fatalf("expected display_name to win, got %q", got)
 	}
 	if got := n.EffectiveLifecycle(); got != NodeLifecycleActive {

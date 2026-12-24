@@ -72,12 +72,12 @@ func TestDDNSProfileWithoutRecordTypeDecodesUnchanged(t *testing.T) {
 }
 
 func TestDDNSProfileCNAMEFieldsRoundTrip(t *testing.T) {
-	in := DDNSProfile{ID: "ddns_1", RecordType: DDNSRecordCNAME, CNAMETarget: "nat-us-28tz.aproxy.top", LastTarget: "nat-us-28tz.aproxy.top"}
+	in := DDNSProfile{ID: "ddns_1", RecordType: DDNSRecordCNAME, CNAMETarget: "nat-us-28tz.example.net", LastTarget: "nat-us-28tz.example.net"}
 	raw, err := json.Marshal(in)
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, want := range []string{`"record_type":"cname"`, `"cname_target":"nat-us-28tz.aproxy.top"`, `"last_target":"nat-us-28tz.aproxy.top"`} {
+	for _, want := range []string{`"record_type":"cname"`, `"cname_target":"nat-us-28tz.example.net"`, `"last_target":"nat-us-28tz.example.net"`} {
 		if !strings.Contains(string(raw), want) {
 			t.Fatalf("%s missing from JSON: %s", want, raw)
 		}

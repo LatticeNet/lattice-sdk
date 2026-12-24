@@ -49,13 +49,13 @@ func TestRawLinesEnabledNeedsRecordsOn(t *testing.T) {
 
 // The golden string is what alpha-0.2.2a117 and every agent before this
 // field marshal for the same policy. A nil Raw must not change one byte.
-const tracePolicyBeforeRaw = `{"node_id":"legend-sg","enabled":true,"level":"debug","budget_lines_per_sec":500,` +
+const tracePolicyBeforeRaw = `{"node_id":"origin-sg","enabled":true,"level":"debug","budget_lines_per_sec":500,` +
 	`"clash_api_addr":"127.0.0.1:9090","secret_path":"/etc/sing-box/config.json",` +
 	`"updated_at":"2026-10-05T09:59:50Z","last_core_generation":3,"last_core_started_at":"2026-10-05T08:00:00Z"}`
 
 func tracePolicyFixture(t *testing.T) TracePolicy {
 	return TracePolicy{
-		NodeID:             "legend-sg",
+		NodeID:             "origin-sg",
 		Enabled:            true,
 		Level:              TraceLevelDebug,
 		BudgetLinesPerSec:  500,
@@ -120,11 +120,11 @@ func TestOlderTraceJSONDecodesUnchanged(t *testing.T) {
 	}
 
 	var b TraceBatch
-	old := `{"node_id":"legend-sg","dropped":42,"unparsed":2,"captured_at":"2026-10-05T10:00:01Z"}`
+	old := `{"node_id":"origin-sg","dropped":42,"unparsed":2,"captured_at":"2026-10-05T10:00:01Z"}`
 	if err := json.Unmarshal([]byte(old), &b); err != nil {
 		t.Fatal(err)
 	}
-	if b.ShedConnections != 0 || b.Dropped != 42 || b.Unparsed != 2 || b.NodeID != "legend-sg" ||
+	if b.ShedConnections != 0 || b.Dropped != 42 || b.Unparsed != 2 || b.NodeID != "origin-sg" ||
 		!b.CapturedAt.Equal(traceTestTime(t, "2026-10-05T10:00:01Z")) {
 		t.Fatalf("old batch decoded wrong: %+v", b)
 	}
@@ -230,7 +230,7 @@ func TestBoundCollectorDetail(t *testing.T) {
 // carries only it is a real report, not the zero batch.
 func TestShedConnectionsRoundTripAndBareCheck(t *testing.T) {
 	b := TraceBatch{
-		NodeID:          "legend-sg",
+		NodeID:          "origin-sg",
 		Dropped:         42,
 		ShedConnections: 40,
 		CapturedAt:      traceTestTime(t, "2026-10-05T10:00:01Z"),
@@ -239,7 +239,7 @@ func TestShedConnectionsRoundTripAndBareCheck(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := `{"node_id":"legend-sg","dropped":42,"shed_connections":40,"captured_at":"2026-10-05T10:00:01Z"}`
+	want := `{"node_id":"origin-sg","dropped":42,"shed_connections":40,"captured_at":"2026-10-05T10:00:01Z"}`
 	if string(raw) != want {
 		t.Fatalf("batch wire shape:\n got %s\nwant %s", raw, want)
 	}

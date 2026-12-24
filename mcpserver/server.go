@@ -77,7 +77,7 @@ func handle(ctx context.Context, c *apiclient.Client, line []byte) map[string]an
 			return rpcError(r.ID, -32602, "Invalid params")
 		}
 		switch init.ProtocolVersion {
-		case "2024-11-05", "2025-03-26", "2025-06-18":
+		case "2024-11-05", "2025-06-18":
 		default:
 			init.ProtocolVersion = "2025-11-25"
 		}

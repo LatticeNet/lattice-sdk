@@ -39,7 +39,8 @@ func New(cfg Config) (*Client, error) {
 		return nil, errors.New("set -server or LATTICE_URL to an HTTP(S) server URL without credentials, query or fragment")
 	}
 	host := u.Hostname()
-	if u.Scheme == "http" && !cfg.AllowInsecureHTTP && !strings.EqualFold(host, "localhost") && !net.ParseIP(host).IsLoopback() {
+	loopback := strings.EqualFold(host, "localhost") || net.ParseIP(host).IsLoopback()
+	if u.Scheme == "http" && !cfg.AllowInsecureHTTP && !loopback {
 		return nil, errors.New("HTTPS is required off loopback unless -allow-insecure-http is set")
 	}
 	if cfg.TokenFile == "" {
@@ -57,11 +58,18 @@ func New(cfg Config) (*Client, error) {
 	if token == "" || strings.ContainsAny(token, " \t\r\n") {
 		return nil, errors.New("set a bearer token with -token-file, LATTICE_TOKEN_FILE or LATTICE_TOKEN")
 	}
+	transport := http.DefaultTransport.(*http.Transport).Clone()
+	if loopback {
+		transport.Proxy = nil
+	}
 	return &Client{base: u, token: token, http: &http.Client{
 		Timeout:       15 * time.Second,
+		Transport:     transport,
 		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
 	}}, nil
 }
+
+const maxResponseBytes = 16 << 20
 
 func (c *Client) get(ctx context.Context, path string, query url.Values) (json.RawMessage, error) {
 	u := c.base.JoinPath(path)
@@ -88,9 +96,12 @@ func (c *Client) do(req *http.Request) (json.RawMessage, error) {
 		// Never echo an untrusted response body or a redirect location.
 		return nil, fmt.Errorf("GET %s: HTTP %d %s", req.URL.Path, resp.StatusCode, http.StatusText(resp.StatusCode))
 	}
-	body, err := io.ReadAll(resp.Body)
+	body, err := io.ReadAll(io.LimitReader(resp.Body, maxResponseBytes+1))
 	if err != nil {
 		return nil, fmt.Errorf("read %s: %w", req.URL.Path, err)
+	}
+	if len(body) > maxResponseBytes {
+		return nil, fmt.Errorf("GET %s: response exceeds %d MiB", req.URL.Path, maxResponseBytes>>20)
 	}
 	if !json.Valid(body) {
 		return nil, fmt.Errorf("GET %s: invalid JSON", req.URL.Path)
@@ -144,7 +155,7 @@ func (c *Client) IncidentsForNode(ctx context.Context, nodeID, state string, lim
 // SanitizeText removes terminal controls and directional overrides from telemetry.
 func SanitizeText(s string) string {
 	return strings.Map(func(r rune) rune {
-		if (r < 0x20 && r != '\n' && r != '\t') || r == 0x7f || (r >= 0x202a && r <= 0x202e) || (r >= 0x2066 && r <= 0x2069) {
+		if (r < 0x20 && r != '\n' && r != '\t') || (r >= 0x7f && r <= 0x9f) || r == 0x061c || r == 0x200e || r == 0x200f || (r >= 0x202a && r <= 0x202e) || (r >= 0x2066 && r <= 0x2069) || (r >= 0xe0000 && r <= 0xe007f) {
 			return -1
 		}
 		return r
